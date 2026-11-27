@@ -1,0 +1,11 @@
+{
+  "items": [
+    {
+      "id": 1,
+      "name": "Laptop Pro",
+      "price": 32900000,
+      "url": "/products/laptop-pro",
+      "image": "/img/laptop.png"
+    }
+  ]
+}

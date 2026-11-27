@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <title>Dynamic API Store</title>
+</head>
+<body>
+  <div id="app"></div>
+  <script>
+    fetch("/api/products.json")
+      .then((res) => res.json())
+      .then((data) => {
+        const app = document.getElementById("app");
+        app.innerHTML = data.items
+          .map(
+            (item) => `
+              <div class="product-card">
+                <a href="${item.url}">
+                  <img src="${item.image}" alt="${item.name}" />
+                  <span>${item.name}</span>
+                </a>
+                <span class="price">${item.price}₫</span>
+              </div>
+            `
+          )
+          .join("");
+      });
+  </script>
+</body>
+</html>

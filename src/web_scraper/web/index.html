@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Web Scraper Studio — Dashboard</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("scraper-theme");
+        var theme = saved === "dark" || saved === "light"
+          ? saved
+          : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.dataset.theme = theme;
+      } catch (e) {
+        document.documentElement.dataset.theme = "light";
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="/static/styles.css?v=20261127-storygrid1" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">🕷️</div>
+        <div>
+          <h1>Web Scraper Studio</h1>
+          <p class="subtitle">Cào dữ liệu Static HTML &amp; Dynamic JS (Playwright) • Xuất CSV / JSON / Excel</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="themeToggleBtn" class="btn btn-secondary btn-sm theme-toggle-btn" type="button" aria-label="Chuyển giao diện Sáng / Tối">🌙 Tối</button>
+        <a class="btn btn-ghost btn-sm" href="/docs" target="_blank" rel="noopener">API Docs</a>
+        <button id="refreshBtn" class="btn btn-secondary btn-sm" type="button">Làm mới</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-layout">
+    <!-- KPI Row -->
+    <section class="kpi-grid" aria-label="Thống kê tổng quan">
+      <article class="kpi-card">
+        <span class="kpi-label">Tổng số Job</span>
+        <strong id="kpiTotalJobs" class="kpi-value">0</strong>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Đang chạy</span>
+        <strong id="kpiRunningJobs" class="kpi-value kpi-amber">0</strong>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Hoàn thành</span>
+        <strong id="kpiCompletedJobs" class="kpi-value kpi-emerald">0</strong>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Tổng bản ghi đã cào</span>
+        <strong id="kpiTotalItems" class="kpi-value kpi-indigo">0</strong>
+      </article>
+    </section>
+
+    <!-- Main Two-Column Workspace -->
+    <section class="workspace-grid">
+      <!-- Left: Job Builder & Multi-Genre Filter -->
+      <section class="card builder-card">
+        <div class="workspace-mode-tabs" role="tablist" aria-label="Chế độ làm việc">
+          <button class="workspace-mode-btn active" data-workspace-tab="builder" type="button">⚙️ Tạo Job cào chuẩn</button>
+          <button class="workspace-mode-btn" data-workspace-tab="multigenre" type="button">📚 Lọc Truyện Đa Thể Loại (AND)</button>
+          <button class="workspace-mode-btn" data-workspace-tab="oat" type="button">🛡️ Lab kiểm thử OAT</button>
+        </div>
+
+        <!-- Workspace Pane 1: Standard Job Builder -->
+        <div id="workspace-pane-builder" class="workspace-mode-pane active">
+        <div class="card-header">
+          <div>
+            <h2>Tạo Job cào dữ liệu</h2>
+            <p class="muted">Cấu hình URL, CSS selector hoặc chọn Template có sẵn</p>
+          </div>
+          <div class="template-bar">
+            <select id="templateSelect" aria-label="Chọn Template">
+              <option value="">-- Chọn Template mẫu --</option>
+            </select>
+            <button id="deleteTemplateBtn" class="btn btn-ghost btn-sm" type="button" title="Xóa template đang chọn" disabled>Xóa mẫu</button>
+          </div>
+        </div>
+
+        <form id="scrapeForm" class="form-stack">
+          <div class="grid-2">
+            <label class="field">
+              <span>Tên Job (tùy chọn)</span>
+              <input id="jobName" type="text" placeholder="Để trống sẽ tự đặt theo tên miền (vd: Auto Scrape - example.com)" />
+            </label>
+            <label class="field">
+              <span>Chế độ cào</span>
+              <select id="scrapeMode">
+                <option value="auto">Auto (Tự động phát hiện JS)</option>
+                <option value="static">Static HTML (httpx — Nhanh)</option>
+                <option value="dynamic">Dynamic JS (Playwright Chromium)</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="grid-2">
+            <label class="field">
+              <span>URL mục tiêu <em class="req">*</em></span>
+              <input id="targetUrl" type="url" placeholder="https://quotes.toscrape.com/" required />
+            </label>
+            <label class="field">
+              <span>CSS Selector Item (tùy chọn)</span>
+              <input id="itemSelector" class="mono" type="text" placeholder="Ví dụ: .quote hoặc article.product" />
+            </label>
+          </div>
+
+          <div class="inline-toggle">
+            <label class="checkbox-label">
+              <input id="respectRobots" type="checkbox" checked />
+              <span>Tuân thủ <code>robots.txt</code> của trang mục tiêu</span>
+            </label>
+          </div>
+
+          <!-- Field Rules Table -->
+          <div class="rules-section">
+            <div class="section-row">
+              <div>
+                <h3>Các trường dữ liệu cần lấy</h3>
+                <p class="muted">Để trống danh sách trường nếu muốn tự động cào mặc định: Link ảnh, Link sản phẩm &amp; API/JSON liên quan.</p>
+              </div>
+              <button id="addFieldBtn" class="btn btn-secondary btn-sm" type="button">+ Thêm trường</button>
+            </div>
+            <div class="table-wrap">
+              <table class="rules-table">
+                <thead>
+                  <tr>
+                    <th>Tên trường</th>
+                    <th>CSS Selector</th>
+                    <th>Thuộc tính (attr)</th>
+                    <th>Nhiều (List)</th>
+                    <th>Regex (tùy chọn)</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="fieldsTbody"></tbody>
+              </table>
+              <datalist id="attrSuggestions">
+                <option value="text">Nội dung chữ hiển thị</option>
+                <option value="href">Đường dẫn link (thẻ a)</option>
+                <option value="src">Link ảnh / media</option>
+                <option value="data-original">Link ảnh Lazy-load (data-original)</option>
+                <option value="data-src">Link ảnh Lazy-load (data-src)</option>
+                <option value="data-lazy-src">Link ảnh Lazy-load (data-lazy-src)</option>
+                <option value="alt">Mô tả ảnh (alt)</option>
+                <option value="title">Tiêu đề đầy đủ (title)</option>
+                <option value="html">Mã HTML bên trong</option>
+                <option value="class">Danh sách class CSS</option>
+                <option value="data-id">Mã định danh (data-id)</option>
+                <option value="data-url">Đường dẫn ẩn (data-url)</option>
+              </datalist>
+            </div>
+          </div>
+
+          <!-- Collapsible Advanced Settings -->
+          <details class="advanced-box">
+            <summary>Cài đặt nâng cao (Phân trang, Dynamic JS, Headers)</summary>
+            <div class="advanced-content">
+              <div class="grid-3">
+                <label class="field">
+                  <span>Next Page Selector</span>
+                  <input id="nextSelector" class="mono" type="text" placeholder="li.next a" />
+                </label>
+                <label class="field">
+                  <span>Số trang tối đa</span>
+                  <input id="maxPages" type="number" min="1" max="100" value="1" />
+                </label>
+                <label class="field">
+                  <span>Độ trễ giữa trang (ms)</span>
+                  <input id="delayMs" type="number" min="0" max="30000" value="500" />
+                </label>
+              </div>
+
+              <div class="grid-3">
+                <label class="field">
+                  <span>Wait for Selector (JS)</span>
+                  <input id="waitForSelector" class="mono" type="text" placeholder=".product-card" />
+                </label>
+                <label class="field">
+                  <span>Wait Until</span>
+                  <select id="waitUntil">
+                    <option value="networkidle">networkidle</option>
+                    <option value="load">load</option>
+                    <option value="domcontentloaded">domcontentloaded</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Extra Wait (ms)</span>
+                  <input id="extraWaitMs" type="number" min="0" max="30000" value="500" />
+                </label>
+              </div>
+
+              <div class="grid-2">
+                <label class="checkbox-label">
+                  <input id="scrollToBottom" type="checkbox" />
+                  <span>Tự động cuộn xuống cuối trang (Infinite Scroll / Lazy Load)</span>
+                </label>
+                <label class="field">
+                  <span>Số bước cuộn</span>
+                  <input id="scrollSteps" type="number" min="1" max="20" value="3" />
+                </label>
+              </div>
+
+              <label class="field">
+                <span>Custom HTTP Headers (JSON)</span>
+                <textarea id="customHeaders" class="mono" rows="2" placeholder='{"Accept-Language": "vi-VN,vi;q=0.9"}'></textarea>
+              </label>
+            </div>
+          </details>
+
+          <div id="formAlert" class="alert hidden" role="alert"></div>
+
+          <div class="action-bar">
+            <button id="previewBtn" class="btn btn-secondary" type="button">Xem trước (Test 1 trang)</button>
+            <button id="saveTemplateBtn" class="btn btn-ghost" type="button">Lưu Template</button>
+            <button id="runJobBtn" class="btn btn-primary" type="submit">Chạy cào dữ liệu</button>
+          </div>
+        </form>
+
+        <!-- Preview Output Panel -->
+        <div id="previewPanel" class="preview-panel hidden">
+          <div class="preview-header">
+            <div>
+              <strong>Kết quả xem trước</strong>
+              <span id="previewMeta" class="muted"></span>
+            </div>
+            <button id="closePreviewBtn" class="btn btn-ghost btn-sm" type="button">Đóng</button>
+          </div>
+
+          <div class="preview-tabs" role="tablist" aria-label="Chế độ xem trước">
+            <button class="preview-tab-btn active" data-preview-tab="data" type="button">📊 Dữ liệu trích xuất</button>
+            <button class="preview-tab-btn" data-preview-tab="inspector" type="button">🔍 Phân tích HTML &amp; Chọn CSS/Attr</button>
+            <button class="preview-tab-btn" data-preview-tab="html" type="button">📄 Mã nguồn HTML</button>
+          </div>
+
+          <!-- Pane 1: Extracted Data -->
+          <div id="preview-pane-data" class="preview-tab-pane active">
+            <div id="previewNextUrl" class="preview-next muted"></div>
+            <div id="previewTypeFilters" class="type-filter-bar hidden" role="group" aria-label="Lọc nhanh theo loại dữ liệu"></div>
+            <div id="previewTableWrap" class="table-wrap"></div>
+          </div>
+
+          <!-- Pane 2: Interactive HTML Inspector & CSS/Attr Picker -->
+          <div id="preview-pane-inspector" class="preview-tab-pane">
+            <p class="muted inspector-help">
+              Bấm vào khối gợi ý bên dưới hoặc nhập CSS Selector để soi thẻ HTML thật của trang, xem toàn bộ <code>Thuộc tính (attr)</code> có sẵn và bấm <strong>+ Chọn trường</strong> để điền tự động lên form.
+            </p>
+            <div id="inspectorSuggestions" class="inspector-chips"></div>
+            <div class="inspector-toolbar">
+              <input id="inspectorSelectorInput" class="mono" type="text" placeholder="Nhập CSS selector để soi (vd: article.product_pod, .item, img, h3 a)..." />
+              <button id="inspectorRunBtn" class="btn btn-secondary btn-sm" type="button">Soi phần tử</button>
+              <button id="inspectorSetItemBtn" class="btn btn-ghost btn-sm" type="button" title="Đặt selector đang nhập làm CSS Selector Item">Đặt làm Khung lặp (Item)</button>
+            </div>
+            <div id="inspectorFeedback" class="alert hidden" role="status"></div>
+            <div id="inspectorStatus" class="muted inspector-status"></div>
+            <div id="inspectorResults" class="inspector-results"></div>
+          </div>
+
+          <!-- Pane 3: Formatted Raw HTML Viewer -->
+          <div id="preview-pane-html" class="preview-tab-pane">
+            <div class="html-viewer-toolbar">
+              <input id="htmlSearchInput" type="search" placeholder="Tìm trong HTML (vd: data-original, product, price, href)..." />
+              <select id="htmlScopeSelect" aria-label="Phạm vi HTML">
+                <option value="body">Chỉ phần &lt;body&gt; (dễ đọc)</option>
+                <option value="full">Toàn bộ tài liệu HTML</option>
+              </select>
+              <label class="checkbox-label html-filter-toggle">
+                <input id="htmlOnlyMatchedLines" type="checkbox" />
+                <span>Chỉ hiện dòng khớp (±2 dòng)</span>
+              </label>
+              <button id="copyRawHtmlBtn" class="btn btn-secondary btn-sm" type="button">Sao chép HTML</button>
+            </div>
+            <div id="htmlMatchInfo" class="muted inspector-status"></div>
+            <pre id="rawHtmlViewer" class="code-block html-viewer"></pre>
+          </div>
+        </div>
+        </div>
+
+        <!-- Workspace Pane 2: Multi-Genre Discovery, Intersection & Local Tag Filter -->
+        <div id="workspace-pane-multigenre" class="workspace-mode-pane">
+          <div class="card-header">
+            <div>
+              <h2>Lọc Truyện / Sản phẩm Theo Nhiều Thể Loại Cùng Lúc</h2>
+              <p class="muted">Kết hợp nhiều thể loại (AND / NOT) thay cho các web truyện chỉ cho xem từng thể loại đơn lẻ</p>
+            </div>
+          </div>
+
+          <div class="mg-subtabs" role="tablist" aria-label="Nguồn lọc thể loại">
+            <button class="mg-subtab-btn active" data-mg-subtab="live" type="button">🌐 Quét &amp; Giao thoa trực tiếp từ Web</button>
+            <button class="mg-subtab-btn" data-mg-subtab="library" type="button">🗂️ Lọc Đa Tag từ Kho dữ liệu đã lưu</button>
+          </div>
+
+          <!-- Sub-pane A: Live Web Genre Discovery & Intersection -->
+          <div id="mg-pane-live" class="mg-subpane active">
+            <div class="form-stack">
+              <div class="mg-step-box">
+                <div class="section-row">
+                  <h3>Bước 1: Quét danh sách Thể loại từ trang web</h3>
+                </div>
+                <div class="mg-discover-bar">
+                  <input id="mgSiteUrl" type="url" placeholder="Nhập URL trang chủ / thể loại (vd: https://hinettruyen.com/ hoặc https://books.toscrape.com/)" />
+                  <select id="mgMode" aria-label="Chế độ tải">
+                    <option value="auto">Auto</option>
+                    <option value="static">Static HTML</option>
+                    <option value="dynamic">Dynamic JS</option>
+                  </select>
+                  <button id="mgDiscoverBtn" class="btn btn-secondary" type="button">🔍 Quét Thể loại</button>
+                </div>
+              </div>
+
+              <div class="mg-step-box">
+                <div class="section-row">
+                  <div>
+                    <h3>Bước 2: Chọn các thể loại muốn kết hợp</h3>
+                    <p class="muted">Bấm <strong>1 lần</strong> = Bắt buộc có <span class="mg-legend-inc">✓ Cần có</span> • Bấm <strong>2 lần</strong> = Loại trừ <span class="mg-legend-exc">✕ Loại trừ</span> • Bấm <strong>3 lần</strong> = Bỏ chọn</p>
+                  </div>
+                  <button id="mgClearSelectionBtn" class="btn btn-ghost btn-sm" type="button">Bỏ chọn hết</button>
+                </div>
+
+                <div class="mg-genre-filter-row">
+                  <input id="mgGenreSearch" type="search" placeholder="Gõ để tìm nhanh thể loại (vd: Chuyển sinh, Action, Manhua, Fantasy)..." />
+                </div>
+
+                <div id="mgGenresContainer" class="mg-chips-box">
+                  <span class="muted">Nhập URL web ở Bước 1 rồi bấm "🔍 Quét Thể loại" (hoặc thêm thủ công bên dưới).</span>
+                </div>
+
+                <details class="mg-manual-details">
+                  <summary>+ Tự thêm tên &amp; link thể loại thủ công (tùy chọn)</summary>
+                  <div class="mg-manual-row">
+                    <input id="mgManualName" type="text" placeholder="Tên thể loại (vd: Chuyển Sinh)" />
+                    <input id="mgManualUrl" type="url" placeholder="https://.../the-loai/chuyen-sinh" />
+                    <button id="mgAddManualBtn" class="btn btn-secondary btn-sm" type="button">+ Thêm &amp; Chọn</button>
+                  </div>
+                </details>
+
+                <div id="mgSelectedSummary" class="mg-selected-summary muted">Chưa chọn thể loại nào.</div>
+              </div>
+
+              <div class="mg-step-box">
+                <h3>Bước 3: Chạy cào giao thoa nhiều thể loại</h3>
+                <div class="grid-3">
+                  <label class="field">
+                    <span>Điều kiện kết hợp</span>
+                    <select id="mgMatchMode">
+                      <option value="all">Bắt buộc có TẤT CẢ thể loại (AND)</option>
+                      <option value="any">Có ÍT NHẤT 1 thể loại (OR)</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Số trang quét / mỗi thể loại</span>
+                    <input id="mgMaxPages" type="number" min="1" max="20" value="3" />
+                  </label>
+                  <label class="field">
+                    <span>Lọc tên truyện (tùy chọn)</span>
+                    <input id="mgKeyword" type="text" placeholder="Từ khóa trong tên truyện..." />
+                  </label>
+                </div>
+
+                <div class="mg-options-row">
+                  <label class="checkbox-label">
+                    <input id="mgRespectRobots" type="checkbox" checked />
+                    <span>Tuân thủ <code>robots.txt</code></span>
+                  </label>
+                  <label class="checkbox-label">
+                    <input id="mgSaveAsJob" type="checkbox" checked />
+                    <span>Lưu kết quả thành Job (để xuất CSV/Excel &amp; lưu vào Kho dữ liệu)</span>
+                  </label>
+                </div>
+
+                <div id="mgLiveAlert" class="alert hidden" role="alert"></div>
+
+                <div class="action-bar">
+                  <button id="mgRunIntersectBtn" class="btn btn-primary" type="button">🚀 Tìm truyện khớp các thể loại đã chọn</button>
+                </div>
+              </div>
+
+              <!-- Live Intersection Results -->
+              <div id="mgLiveResultPanel" class="preview-panel hidden">
+                <div class="preview-header">
+                  <div>
+                    <strong id="mgLiveResultTitle">Kết quả lọc đa thể loại</strong>
+                    <span id="mgLiveResultMeta" class="muted"></span>
+                  </div>
+                  <div class="catalog-controls">
+                    <div class="view-toggle-group" role="group" aria-label="Chế độ hiển thị kết quả">
+                      <button id="mgLiveViewGridBtn" class="view-toggle-btn active" type="button">🎴 Lưới truyện</button>
+                      <button id="mgLiveViewTableBtn" class="view-toggle-btn" type="button">📋 Bảng</button>
+                    </div>
+                    <select id="mgLivePageSize" class="catalog-page-size" aria-label="Số truyện mỗi trang">
+                      <option value="12">12 / trang</option>
+                      <option value="20">20 / trang</option>
+                      <option value="24" selected>24 / trang</option>
+                      <option value="40">40 / trang</option>
+                    </select>
+                    <div id="mgLiveExportBar" class="export-group hidden">
+                      <a id="mgExportCsv" class="btn btn-secondary btn-sm" href="#" download>CSV</a>
+                      <a id="mgExportJson" class="btn btn-secondary btn-sm" href="#" download>JSON</a>
+                      <a id="mgExportXlsx" class="btn btn-primary btn-sm" href="#" download>Excel (.xlsx)</a>
+                    </div>
+                  </div>
+                </div>
+                <div id="mgCrawlStatsBar" class="mg-stats-bar"></div>
+                <div id="mgLiveTableWrap" class="table-wrap"></div>
+                <div id="mgLivePaginationBar" class="story-pagination hidden"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-pane B: Local Saved Library Multi-Tag Filter -->
+          <div id="mg-pane-library" class="mg-subpane">
+            <div class="form-stack">
+              <div class="mg-step-box">
+                <div class="grid-3">
+                  <label class="field">
+                    <span>Nguồn dữ liệu đã lưu</span>
+                    <select id="libJobSelect">
+                      <option value="">Tất cả Job đã hoàn thành (tự gộp trùng link)</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Chế độ khớp Tag</span>
+                    <select id="libMatchMode">
+                      <option value="all">Có ĐỦ TẤT CẢ tag đã chọn (AND)</option>
+                      <option value="any">Có ÍT NHẤT 1 tag đã chọn (OR)</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Tìm theo tên / từ khóa</span>
+                    <input id="libKeyword" type="search" placeholder="Nhập tên truyện / từ khóa..." />
+                  </label>
+                </div>
+
+                <div class="mg-genre-filter-row" style="margin-top:10px;">
+                  <input id="libTagSearch" type="search" placeholder="Tìm nhanh tag / thể loại trong kho..." />
+                  <button id="libClearTagsBtn" class="btn btn-ghost btn-sm" type="button">Bỏ chọn tag</button>
+                  <button id="libReloadBtn" class="btn btn-secondary btn-sm" type="button">Làm mới kho</button>
+                </div>
+
+                <div id="libTagsContainer" class="mg-chips-box" style="margin-top:10px;">
+                  <span class="muted">Chưa có tag/thể loại nào trong kho dữ liệu.</span>
+                </div>
+
+                <div id="libSelectedSummary" class="mg-selected-summary muted">Đang hiển thị toàn bộ bản ghi trong nguồn đã chọn.</div>
+              </div>
+
+              <div id="libResultPanel" class="preview-panel">
+                <div class="preview-header">
+                  <strong id="libResultMeta">0 bản ghi khớp</strong>
+                  <div class="catalog-controls">
+                    <div class="view-toggle-group" role="group" aria-label="Chế độ hiển thị kho truyện">
+                      <button id="libViewGridBtn" class="view-toggle-btn active" type="button">🎴 Lưới truyện</button>
+                      <button id="libViewTableBtn" class="view-toggle-btn" type="button">📋 Bảng</button>
+                    </div>
+                    <select id="libPageSize" class="catalog-page-size" aria-label="Số truyện mỗi trang">
+                      <option value="12">12 / trang</option>
+                      <option value="20">20 / trang</option>
+                      <option value="24" selected>24 / trang</option>
+                      <option value="40">40 / trang</option>
+                    </select>
+                  </div>
+                </div>
+                <div id="libPaginationTop" class="story-pagination story-pagination-top hidden"></div>
+                <div id="libTableWrap" class="table-wrap"></div>
+                <div id="libPaginationBottom" class="story-pagination hidden"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Workspace Pane 3: OWASP OAT Before / After Defense Lab -->
+        <div id="workspace-pane-oat" class="workspace-mode-pane">
+          <div class="card-header">
+            <div>
+              <h2>Lab Kiểm Thử Phòng Thủ OWASP OAT (Trước &amp; Sau)</h2>
+              <p class="muted">So sánh trực tiếp kết quả chạy cục bộ trước và sau khi bật từng module trong <code>src/OAT/</code></p>
+            </div>
+            <button id="oatRunAllBtn" class="btn btn-primary btn-sm" type="button">⚡ Chạy tất cả 7 OAT</button>
+          </div>
+
+          <div id="oatAlert" class="alert hidden" role="alert"></div>
+          <div id="oatScenariosList" class="oat-scenarios-list">
+            <p class="empty-state">Đang tải danh sách kịch bản OAT...</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Jobs History & Actions -->
+      <section class="card jobs-card">
+        <div class="card-header">
+          <div>
+            <h2>Danh sách Job</h2>
+            <p class="muted">Tự động cập nhật khi có Job đang chạy</p>
+          </div>
+          <select id="statusFilter" aria-label="Lọc theo trạng thái">
+            <option value="">Tất cả trạng thái</option>
+            <option value="running">Đang chạy</option>
+            <option value="pending">Đang chờ</option>
+            <option value="completed">Hoàn thành</option>
+            <option value="failed">Lỗi</option>
+            <option value="cancelled">Đã hủy</option>
+          </select>
+        </div>
+
+        <div id="jobsList" class="jobs-list">
+          <p class="empty-state">Chưa có job nào. Hãy cấu hình ở bên trái và nhấn "Chạy cào dữ liệu".</p>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <!-- Job Detail Modal -->
+  <div id="jobModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalJobTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h2 id="modalJobTitle">Chi tiết Job</h2>
+          <p id="modalJobMeta" class="muted"></p>
+        </div>
+        <button id="closeModalBtn" class="btn btn-ghost btn-sm" type="button">✕</button>
+      </div>
+
+      <div class="modal-tabs">
+        <button class="tab-btn active" data-tab="data" type="button">Dữ liệu đã cào</button>
+        <button class="tab-btn" data-tab="logs" type="button">Nhật ký thực thi (Logs)</button>
+        <button class="tab-btn" data-tab="config" type="button">Cấu hình JSON</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Tab 1: Data -->
+        <div id="tab-data" class="tab-pane active">
+          <div class="data-toolbar">
+            <input id="itemSearchInput" type="search" placeholder="Tìm kiếm trong dữ liệu..." />
+            <div class="export-group">
+              <a id="exportCsvLink" class="btn btn-secondary btn-sm" href="#" download>CSV</a>
+              <a id="exportJsonLink" class="btn btn-secondary btn-sm" href="#" download>JSON</a>
+              <a id="exportXlsxLink" class="btn btn-primary btn-sm" href="#" download>Excel (.xlsx)</a>
+            </div>
+          </div>
+          <div id="modalTypeFilters" class="type-filter-bar hidden" role="group" aria-label="Lọc nhanh theo loại dữ liệu"></div>
+          <div id="modalDataAlert" class="alert hidden" role="alert"></div>
+          <div id="modalItemsTableWrap" class="table-wrap modal-table-wrap"></div>
+          <div class="pagination-bar">
+            <span id="itemsPageInfo" class="muted">0 bản ghi</span>
+            <div class="pagination-btns">
+              <button id="prevItemsPageBtn" class="btn btn-secondary btn-sm" type="button">Trước</button>
+              <button id="nextItemsPageBtn" class="btn btn-secondary btn-sm" type="button">Sau</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Logs -->
+        <div id="tab-logs" class="tab-pane">
+          <div id="modalLogsList" class="logs-box"></div>
+        </div>
+
+        <!-- Tab 3: Config JSON -->
+        <div id="tab-config" class="tab-pane">
+          <div class="config-toolbar">
+            <button id="copyConfigBtn" class="btn btn-secondary btn-sm" type="button">Sao chép JSON</button>
+          </div>
+          <pre id="modalConfigPre" class="code-block"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=20261127-storygrid1"></script>
+</body>
+</html>

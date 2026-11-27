@@ -1,0 +1,18 @@
+url: "https://quotes.toscrape.com/"
+mode: "static"
+item_selector: ".quote"
+respect_robots: true
+timeout_seconds: 30.0
+max_retries: 2
+fields:
+  - name: "text"
+    selector: ".text"
+  - name: "author"
+    selector: ".author"
+  - name: "tags"
+    selector: ".tags .tag"
+    multiple: true
+pagination:
+  next_selector: "li.next a"
+  max_pages: 3
+  delay_ms: 500

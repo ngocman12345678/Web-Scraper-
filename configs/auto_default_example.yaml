@@ -1,0 +1,7 @@
+url: "https://books.toscrape.com/"
+mode: "auto"
+respect_robots: true
+# Không cần khai báo fields — chế độ mặc định tự động trích xuất:
+# 1. Link ảnh (image)
+# 2. Link sản phẩm (product_link)
+# 3. API/JSON liên quan (api_json: XHR/Fetch, JSON-LD, __NEXT_DATA__, endpoint /api/)

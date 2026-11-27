@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head><meta charset="utf-8"><title>Dynamic JS Catalog</title></head>
+<body>
+  <div id="app"></div>
+  <script>
+    setTimeout(() => {
+      const app = document.getElementById("app");
+      app.innerHTML = `
+        <div class="product-card">
+          <h2 class="title"><a href="/js/item-1">Laptop Siêu Nhẹ</a></h2>
+          <span class="price">21.500.000₫</span>
+        </div>
+        <div class="product-card">
+          <h2 class="title"><a href="/js/item-2">Bàn phím cơ</a></h2>
+          <span class="price">1.850.000₫</span>
+        </div>
+      `;
+    }, 100);
+  </script>
+</body>
+</html>
